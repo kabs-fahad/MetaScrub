@@ -1,0 +1,10 @@
+{
+  "name": "metascrub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remove AI metadata (C2PA, XMP, EXIF, IPTC) from images in the browser",
+  "scripts": {
+    "test": "node --test test/scrub.test.js",
+    "start": "npx serve ."
+  }
+}

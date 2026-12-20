@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The page cannot make network requests: images never leave the device. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>MetaScrub: remove AI metadata from images</title>
+  <meta name="description" content="Strip C2PA Content Credentials, XMP, EXIF and IPTC AI tags from JPEG, PNG and WebP images. Runs entirely in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#">
+        <img src="favicon.svg" alt="" width="28" height="28">
+        <span>MetaScrub</span>
+      </a>
+      <nav>
+        <a href="#how">How it works</a>
+        <a href="#removed">What's removed</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <p class="eyebrow">Private · Offline · Open source</p>
+      <h1>Remove AI metadata<br>from your images</h1>
+      <p class="lead">Strips C2PA Content Credentials, XMP, EXIF and IPTC tags, the data
+        platforms read to show "AI info" labels. Everything runs in your browser; your
+        images are never uploaded.</p>
+    </section>
+
+    <section class="tool wrap" aria-label="Metadata remover">
+      <label id="drop" class="drop" tabindex="0">
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp" multiple hidden>
+        <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <strong>Drop images here, or click to choose</strong>
+        <span>JPEG, PNG, WebP. Any number of files. You can also paste.</span>
+      </label>
+
+      <fieldset class="options">
+        <legend>Options</legend>
+        <label class="opt">
+          <span>File names</span>
+          <select id="opt-name">
+            <option value="random" selected>Random (e.g. image-k3f9x2.jpg)</option>
+            <option value="suffix">Original + "-clean"</option>
+            <option value="original">Keep original</option>
+          </select>
+        </label>
+        <label class="opt check">
+          <input id="opt-reencode" type="checkbox">
+          <span>Re-encode pixels <small>Redraws the image; applies rotation to the pixels. Slight quality loss on JPEG/WebP.</small></span>
+        </label>
+        <label class="opt check">
+          <input id="opt-orient" type="checkbox">
+          <span>Keep orientation tag <small>Adds back a tiny EXIF with only the rotation, for sideways phone photos.</small></span>
+        </label>
+        <label class="opt check">
+          <input id="opt-icc" type="checkbox">
+          <span>Keep color profile <small>Keeps ICC data so wide-gamut photos look the same.</small></span>
+        </label>
+      </fieldset>
+
+      <div id="toolbar" class="toolbar" hidden>
+        <span id="summary"></span>
+        <div class="toolbar-actions">
+          <button id="clear" class="btn ghost" type="button">Clear</button>
+          <button id="zip" class="btn primary" type="button">Download all (.zip)</button>
+        </div>
+      </div>
+      <ul id="results" class="results"></ul>
+    </section>
+
+    <section id="how" class="wrap section">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><span>1</span><h3>Read</h3><p>Your browser reads the file locally. The page has no server code, and its security policy blocks every network request.</p></li>
+        <li><span>2</span><h3>Strip</h3><p>The file is split into its building blocks. Metadata blocks are dropped, and the compressed image data is copied byte for byte, so there is no quality loss.</p></li>
+        <li><span>3</span><h3>Verify</h3><p>The result is scanned again to confirm nothing is left, then you download it. Nothing is stored in the browser.</p></li>
+      </ol>
+    </section>
+
+    <section id="removed" class="wrap section">
+      <h2>What gets removed</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Where it lives</th><th>Why it matters</th></tr></thead>
+          <tbody>
+            <tr><td>C2PA Content Credentials</td><td>JPEG APP11 (JUMBF), PNG <code>caBX</code>, WebP <code>C2PA</code></td><td>Signed record of the generator and edits; the main source of "AI info" labels</td></tr>
+            <tr><td>IPTC Digital Source Type</td><td>XMP / Photoshop IRB</td><td><code>trainedAlgorithmicMedia</code> marks an image as AI generated</td></tr>
+            <tr><td>XMP</td><td>JPEG APP1, PNG <code>iTXt</code>, WebP <code>XMP</code></td><td>Creator tool, edit history, document IDs</td></tr>
+            <tr><td>EXIF</td><td>JPEG APP1, PNG <code>eXIf</code>, WebP <code>EXIF</code></td><td>Software, device, dates, GPS location, thumbnails</td></tr>
+            <tr><td>Text chunks</td><td>PNG <code>tEXt</code> / <code>zTXt</code> / <code>iTXt</code></td><td>Stable Diffusion and ComfyUI store full prompts and settings here</td></tr>
+            <tr><td>Comments, ICC, extras</td><td>JPEG COM, APPn, MPF, trailing data</td><td>Vendor data, embedded previews, gain maps, appended blobs</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="wrap section note">
+      <h2>What metadata removal can't do</h2>
+      <p>Some generators also hide an invisible watermark in the pixels themselves
+        (for example Google SynthID). That isn't metadata, so this tool doesn't touch it,
+        and platforms can also detect AI content with their own classifiers. Some
+        platforms and laws require you to disclose AI-generated content; removing
+        metadata doesn't change that.</p>
+    </section>
+
+    <section id="faq" class="wrap section">
+      <h2>FAQ</h2>
+      <details><summary>Are my images uploaded anywhere?</summary>
+        <p>No. Processing happens in JavaScript on your device. The page's Content Security Policy sets <code>connect-src 'none'</code>, so the browser itself refuses any network request the page might try. It also works offline once loaded.</p></details>
+      <details><summary>Does it reduce quality?</summary>
+        <p>Not by default. The compressed image data is copied unchanged; only metadata blocks are removed. Quality changes only if you turn on "Re-encode pixels".</p></details>
+      <details><summary>Why does my photo appear rotated after cleaning?</summary>
+        <p>Phones often save photos sideways and use an EXIF tag to rotate them. Turn on "Keep orientation tag" (lossless) or "Re-encode pixels" (rotation becomes part of the pixels).</p></details>
+      <details><summary>Why do colors look slightly different?</summary>
+        <p>Wide-gamut photos (Display P3, Adobe RGB) depend on their ICC color profile. Turn on "Keep color profile" to keep it; it contains no information about you or the generator.</p></details>
+      <details><summary>Which formats are supported?</summary>
+        <p>JPEG, PNG and WebP are cleaned losslessly. AVIF, GIF and BMP are re-encoded to PNG, which also removes all metadata. HEIC works only in browsers that can decode it (Safari).</p></details>
+      <details><summary>Does it leave any trace on my device?</summary>
+        <p>The page doesn't use cookies, local storage or analytics. Files are held in memory until you press Clear or close the tab. Your browser's download history still lists the files you save.</p></details>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>MetaScrub runs entirely in your browser. No accounts, no tracking, no uploads.</p>
+  </footer>
+
+  <template id="card-tpl">
+    <li class="card">
+      <div class="thumb"><img alt=""></div>
+      <div class="card-body">
+        <div class="card-head">
+          <strong class="fname"></strong>
+          <span class="status"></span>
+        </div>
+        <p class="meta"></p>
+        <div class="hints"></div>
+        <ul class="removed"></ul>
+      </div>
+      <div class="card-actions">
+        <button class="btn primary dl" type="button" disabled>Download</button>
+      </div>
+    </li>
+  </template>
+
+  <script src="js/scrub.js"></script>
+  <script src="js/zip.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
